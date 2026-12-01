@@ -727,6 +727,11 @@ parts.append("</urlset>")
 with open(f"{out}/sitemap.xml", "w") as fh:
     fh.write("\n".join(parts) + "\n")
 
+# Copy static verification files (e.g. Google Search Console) into the site root.
+for _f in Path("static").glob("*") if Path("static").is_dir() else []:
+    if _f.is_file():
+        shutil.copy(_f, f"{out}/{_f.name}")
+
 with open(f"{out}/robots.txt", "w") as fh:
     fh.write(f"User-agent: *\nAllow: /\nSitemap: {abs_url('sitemap.xml')}\n")
 
