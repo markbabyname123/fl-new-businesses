@@ -8,6 +8,7 @@ import os
 import re
 import shutil
 from collections import defaultdict
+from pathlib import Path
 from urllib.parse import urlparse
 
 SITE = (os.environ.get("SITE_URL") or "https://markbabyname123.github.io/fl-new-businesses").rstrip("/")
@@ -40,23 +41,47 @@ def is_florida_zip(z: str) -> bool:
     return 32000 <= n <= 34999
 
 
-recs: list[dict] = []
-if os.path.exists("data/records.jsonl"):
-    for line in open("data/records.jsonl"):
-        if line.strip():
-            recs.append(json.loads(line))
+def clean_city(name: str) -> str:
+    """Normalize messy principal-city strings so variants share one page."""
+    s = re.sub(r"\s+", " ", (name or "")).strip()
+    s = re.sub(r",?\s*(FL|Fl|Florida)\s*$", "", s, flags=re.I).strip().strip(",")
+    s = re.sub(r"\bSt\.?\s+", "St. ", s, flags=re.I)
+    s = re.sub(r"\bFt\.?\s+", "Fort ", s, flags=re.I)
+    s = s.replace(chr(8217), "'")
+    s = s.replace("Land O' ", "Land O ")
+    s = s.replace(",", " ")
+    return re.sub(r"\s+", " ", s).strip()
 
-cut = (dt.date.today() - dt.timedelta(days=KEEP_DAYS)).isoformat()
+
 
 def rec_sort_key(r: dict) -> tuple[str, str]:
     return (r.get("listed") or r.get("filed") or "", r.get("filed") or "")
 
-recs = [r for r in recs if (r.get("listed") or r.get("filed") or "") >= cut and r.get("city")]
-recs = sorted(recs, key=rec_sort_key, reverse=True)
+
+def listed_on(r: dict) -> str:
+    return r.get("listed") or ""
+
+
+all_recs: list[dict] = []
+if os.path.exists("data/records.jsonl"):
+    for line in open("data/records.jsonl"):
+        if line.strip():
+            rec = json.loads(line)
+            if rec.get("city") and listed_on(rec):
+                all_recs.append(rec)
+
+all_recs = sorted(all_recs, key=rec_sort_key, reverse=True)
+cut = (dt.date.today() - dt.timedelta(days=KEEP_DAYS)).isoformat()
+# Home and city directories stay on a recent window so those pages stay usable.
+recs = [r for r in all_recs if listed_on(r) >= cut]
 florida_recs = [r for r in recs if is_florida_zip(r.get("zip") or "") or (r.get("state") or "").upper() == "FL"]
 other_recs = [r for r in recs if r not in florida_recs]
 
 today_s = dt.date.today().strftime("%B %d, %Y")
+today_iso = dt.date.today().isoformat()
+latest_listed = max((listed_on(r) for r in all_recs), default=today_iso)
+# Editorial pages were last revised with this archive release.
+STATIC_LASTMOD = "2026-12-01"
 
 CSS = """
 :root { --ink:#1a1a1a; --muted:#555; --line:#d8d8d8; --bg:#eef6ff; --link:#0a58ca; }
@@ -76,10 +101,14 @@ h1{font-size:1.7rem;margin:12px 0}
 h2{font-size:1.25rem;margin-top:1.6em}
 ul.guide{padding-left:1.2em}
 .notice{background:#fff8e6;border:1px solid #e6d7a8;padding:12px 16px;border-radius:8px}
+.pager{display:flex;flex-wrap:wrap;gap:8px 16px;margin:16px 0;font-size:15px}
+.months{list-style:none;padding-left:0}
+.months li{margin:4px 0}
 """.strip()
 
 NAV = (
     f'<a href="{href()}">Home</a>'
+    f'<a href="{href("archive/")}">Archives</a>'
     f'<a href="{href("guides/how-to-register-llc-florida.html")}">Register an LLC</a>'
     f'<a href="{href("about.html")}">About</a>'
     f'<a href="{href("contact.html")}">Contact</a>'
@@ -106,6 +135,7 @@ def page(title: str, desc: str, body: str, path: str) -> str:
 <footer>
 <hr>
 <nav>
+<a href="{href("archive/")}">Archives</a>
 <a href="{href("about.html")}">About</a>
 <a href="{href("disclaimer.html")}">Disclaimer</a>
 <a href="{href("privacy.html")}">Privacy</a>
@@ -169,22 +199,40 @@ out = "docs"
 shutil.rmtree(out, ignore_errors=True)
 os.makedirs(f"{out}/city", exist_ok=True)
 os.makedirs(f"{out}/guides", exist_ok=True)
+os.makedirs(f"{out}/archive", exist_ok=True)
+
+# path -> lastmod (YYYY-MM-DD) for the sitemap
+sitemap_entries: list[tuple[str, str]] = []
+
+def note(path: str, lastmod: str) -> str:
+    sitemap_entries.append((path, lastmod))
+    return path
 
 by_city: dict[str, list[dict]] = defaultdict(list)
+city_label: dict[str, str] = {}
+city_label_counts: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
 for r in florida_recs:
-    by_city[r["city"]].append(r)
+    label = clean_city(r["city"]) or r["city"]
+    key = slug(label)
+    by_city[key].append(r)
+    city_label_counts[key][label] += 1
+for key, counts in city_label_counts.items():
+    city_label[key] = max(counts.items(), key=lambda kv: kv[1])[0]
 
-urls = ["", "about.html", "privacy.html", "contact.html", "disclaimer.html",
-        "guides/how-to-register-llc-florida.html",
-        "guides/register-llc-miami.html",
-        "guides/register-llc-orlando.html",
-        "guides/register-llc-tampa.html",
-        "guides/register-llc-jacksonville.html"]
+note("", latest_listed)
+for static_path in (
+    "about.html", "privacy.html", "contact.html", "disclaimer.html",
+    "guides/how-to-register-llc-florida.html",
+    "guides/register-llc-miami.html",
+    "guides/register-llc-orlando.html",
+    "guides/register-llc-tampa.html",
+    "guides/register-llc-jacksonville.html",
+):
+    note(static_path, STATIC_LASTMOD)
 
-for city, rows in by_city.items():
-    s = slug(city)
-    path = f"city/{s}.html"
-    urls.append(path)
+for s, rows in by_city.items():
+    city = city_label[s]
+    path = note(f"city/{s}.html", max((listed_on(r) for r in rows), default=latest_listed))
     body = (
         f"<h1>New businesses in {e(city)}, FL</h1>"
         f"<p>{len(rows)} Florida LLCs, corporations and nonprofits in the last {KEEP_DAYS} days "
@@ -206,7 +254,7 @@ for city, rows in by_city.items():
 
 top = sorted(by_city.items(), key=lambda kv: -len(kv[1]))
 cities = " · ".join(
-    f"<a href='{href(f'city/{slug(c)}.html')}'>{e(c)}</a> ({len(r)})" for c, r in top[:150]
+    f"<a href='{href(f'city/{s}.html')}'>{e(city_label[s])}</a> ({len(r)})" for s, r in top[:150]
 ) or "<span class='muted'>City pages will appear after the first daily files are loaded.</span>"
 
 if recs:
@@ -229,6 +277,8 @@ home_body = (
     + cta()
     + latest_section
     + "<h2>Browse by city</h2><p>" + cities + "</p>"
+    + "<h2>Daily archives</h2>"
+    f"<p>Every listed date we have stored is kept in the <a href='{href('archive/')}'>daily archive</a>, including dates older than the {KEEP_DAYS}-day city and home lists.</p>"
     + "<h2>Guides</h2><ul class='guide'>"
     f"<li><a href='{href('guides/how-to-register-llc-florida.html')}'>How to register an LLC in Florida</a></li>"
     f"<li><a href='{href('guides/register-llc-miami.html')}'>How to register an LLC in Miami</a></li>"
@@ -264,6 +314,7 @@ the record appeared in the daily file, city, state and ZIP. We do not publish re
 officer names, street addresses or phone numbers from the file.</p>
 <p>This site is not affiliated with the Florida Department of State, the Division of Corporations,
 or Sunbiz. For the official record, search <a href="https://search.sunbiz.org/">search.sunbiz.org</a>.</p>
+<p>Daily files are also kept as a permanent <a href="{href('archive/')}">date archive</a>, even after a date drops off the 120-day home and city lists.</p>
 <p>See the <a href="{href('disclaimer.html')}">disclaimer</a> and <a href="{href('privacy.html')}">privacy notice</a>.</p>
 """
 
@@ -562,15 +613,136 @@ certificate of use, while still requiring the local business tax receipt.</p>
 """,
 )
 
-# sitemap and robots
-with open(f"{out}/sitemap.xml", "w") as fh:
-    fh.write(
-        "<?xml version='1.0' encoding='UTF-8'?>"
-        "<urlset xmlns='http://www.sitemaps.org/schemas/sitemap/0.9'>"
-        + "".join(f"<url><loc>{abs_url(u)}</loc></url>" for u in urls)
-        + "</urlset>\n"
+# ---- daily archives (all stored listed dates, not limited by KEEP_DAYS) ----
+
+by_listed: dict[str, list[dict]] = defaultdict(list)
+for r in all_recs:
+    by_listed[listed_on(r)].append(r)
+
+archive_dates = sorted(by_listed.keys())  # oldest first for prev/next
+archive_dates_newest = list(reversed(archive_dates))
+
+
+def pretty_date(iso: str) -> str:
+    return dt.date.fromisoformat(iso).strftime("%B %-d, %Y")
+
+
+for i, d in enumerate(archive_dates):
+    rows = sorted(by_listed[d], key=rec_sort_key, reverse=True)
+    path = note(f"archive/{d}.html", d)
+    prev_d = archive_dates[i - 1] if i > 0 else None
+    next_d = archive_dates[i + 1] if i + 1 < len(archive_dates) else None
+    pretty = pretty_date(d)
+    pager_parts = [f'<a href="{href("archive/")}">All archives</a>']
+    if prev_d:
+        pager_parts.append(
+            f'<a href="{href(f"archive/{prev_d}.html")}">Previous: {e(pretty_date(prev_d))}</a>'
+        )
+    if next_d:
+        pager_parts.append(
+            f'<a href="{href(f"archive/{next_d}.html")}">Next: {e(pretty_date(next_d))}</a>'
+        )
+    pager = "<nav class='pager'>" + " · ".join(pager_parts) + "</nav>"
+    body = (
+        f"<h1>New Florida businesses filed/listed on {e(pretty)}</h1>"
+        f"<p>{len(rows)} Florida LLCs, corporations and nonprofits appeared in the Division of "
+        f"Corporations daily corporate file for {e(pretty)}. Listed is that file date. Filed is "
+        f"the formation file date on each record.</p>"
+        + pager
+        + cta()
+        + table(rows)
+        + pager
     )
+    with open(f"{out}/{path}", "w") as fh:
+        fh.write(page(
+            f"New Florida businesses filed/listed on {pretty}",
+            f"{len(rows)} newly listed Florida LLCs, corporations and nonprofits from the official Sunbiz daily file dated {pretty}.",
+            body,
+            path,
+        ))
+
+# Archive index grouped by month, newest month first
+month_groups: dict[str, list[str]] = defaultdict(list)
+for d in archive_dates_newest:
+    month_groups[d[:7]].append(d)
+
+month_blocks = []
+for month in sorted(month_groups.keys(), reverse=True):
+    label = dt.datetime.strptime(month, "%Y-%m").strftime("%B %Y")
+    items = "".join(
+        f"<li><a href='{href(f'archive/{d}.html')}'>{e(pretty_date(d))}</a> ({len(by_listed[d])} filings)</li>"
+        for d in month_groups[month]
+    )
+    month_blocks.append(f"<h2>{e(label)}</h2><ul class='months'>{items}</ul>")
+
+note("archive/", latest_listed)
+note("archive/index.html", latest_listed)
+if all_recs:
+    intro = (
+        f"<h1>Daily archives of new Florida businesses</h1>"
+        f"<p>{len(all_recs)} stored filings across {len(archive_dates)} listed dates. "
+        f"Every date kept in the data file has an archive page, including dates older than "
+        f"the {KEEP_DAYS}-day window used on the home and city pages.</p>"
+    )
+else:
+    intro = (
+        "<h1>Daily archives of new Florida businesses</h1>"
+        "<div class='notice'><p>No daily filings have been loaded yet.</p></div>"
+    )
+archive_index_body = intro + cta() + "".join(month_blocks)
+with open(f"{out}/archive/index.html", "w") as fh:
+    fh.write(page(
+        "Daily archives of new Florida businesses",
+        "Archive of daily Florida LLC, corporation and nonprofit filings from official Sunbiz public records, grouped by date.",
+        archive_index_body,
+        "archive/",
+    ))
+
+# Add recent archive dates to the homepage now that dates are known.
+if archive_dates_newest:
+    recent_archive_links = " · ".join(
+        f"<a href='{href(f'archive/{d}.html')}'>{e(pretty_date(d))}</a> ({len(by_listed[d])})"
+        for d in archive_dates_newest[:14]
+    )
+    home_path = f"{out}/index.html"
+    home_html = open(home_path).read()
+    needle = "<h2>Guides</h2>"
+    insert = f"<p>{recent_archive_links}</p>\n"
+    if needle in home_html:
+        open(home_path, "w").write(home_html.replace(needle, insert + needle, 1))
+
+# sitemap and robots
+parts = [
+    "<?xml version='1.0' encoding='UTF-8'?>",
+    "<urlset xmlns='http://www.sitemaps.org/schemas/sitemap/0.9'>",
+]
+seen_locs = set()
+for path, lastmod in sitemap_entries:
+    loc = abs_url(path)
+    if loc in seen_locs:
+        continue
+    seen_locs.add(loc)
+    parts.append(f"  <url><loc>{loc}</loc><lastmod>{lastmod}</lastmod></url>")
+parts.append("</urlset>")
+with open(f"{out}/sitemap.xml", "w") as fh:
+    fh.write("\n".join(parts) + "\n")
+
 with open(f"{out}/robots.txt", "w") as fh:
     fh.write(f"User-agent: *\nAllow: /\nSitemap: {abs_url('sitemap.xml')}\n")
 
-print(len(recs), "records,", len(by_city), "Florida cities,", len(other_recs), "non-Florida-ZIP records")
+# Public IndexNow key file (no account required).
+key_path = Path("data/indexnow.key")
+if key_path.exists():
+    indexnow_key = key_path.read_text().strip()
+    if indexnow_key:
+        with open(f"{out}/{indexnow_key}.txt", "w") as fh:
+            fh.write(indexnow_key + "\n")
+
+print(
+    len(recs), "recent records,",
+    len(all_recs), "archived records,",
+    len(by_city), "Florida cities,",
+    len(archive_dates), "archive dates,",
+    len(seen_locs), "sitemap URLs,",
+    len(other_recs), "non-Florida-ZIP records in the recent window",
+)

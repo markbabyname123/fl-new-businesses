@@ -30,7 +30,6 @@ HTTPS_BASE = "https://sftp.floridados.gov"
 REMOTE_DIR = "/Public/doc/cor"
 REMOTE_DIR_FALLBACKS = ("/Public/doc/cor", "doc/cor", "/doc/cor")
 OUT = "data/records.jsonl"
-KEEP_DAYS = 120
 DAYS_BACK = int(os.environ.get("DAYS_BACK", "10"))
 RECORD_LEN = 1440
 
@@ -205,16 +204,6 @@ def load_seen(path: str) -> tuple[set[str], list[dict]]:
     return seen, rows
 
 
-def prune(rows: list[dict]) -> list[dict]:
-    cut = (dt.date.today() - dt.timedelta(days=KEEP_DAYS)).isoformat()
-    kept = []
-    for rec in rows:
-        key = rec.get("listed") or rec.get("filed") or ""
-        if key >= cut:
-            kept.append(rec)
-    return kept
-
-
 def main() -> int:
     os.makedirs(os.path.dirname(OUT) or ".", exist_ok=True)
     date_pairs = _candidate_dates()
@@ -257,7 +246,8 @@ def main() -> int:
                     seen.add(rec["id"])
                     new_rows.append(rec)
 
-        all_rows = prune(existing + new_rows)
+        # Keep every listed date so archive pages can be rebuilt in full.
+        all_rows = existing + new_rows
         os.makedirs(os.path.dirname(OUT) or ".", exist_ok=True)
         with open(OUT, "w") as fh:
             for rec in all_rows:

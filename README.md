@@ -33,6 +33,10 @@ SITE_URL=https://markbabyname123.github.io/fl-new-businesses LEAD_URL=mailto:dan
 
 `scripts/make_sample.py` writes clearly labeled SAMPLE rows for layout testing only. Do not publish sample rows as real filings.
 
+## Archives and sitemap
+
+Every listed date stored in `data/records.jsonl` has an archive page at `archive/YYYY-MM-DD.html`, plus an index at `archive/`. Home and city lists stay on a 120-day window. The sitemap at `https://markbabyname123.github.io/fl-new-businesses/sitemap.xml` includes every archive, city, guide and static page with a `lastmod` date. After each deploy the workflow pings IndexNow (free, no account) so participating engines can be notified of new or updated URLs. This project does not submit the sitemap to Google Search Console.
+
 ## Legal notes
 
 This project is not affiliated with the State of Florida or the Division of Corporations. The Division offers the downloads for informational purposes, as is. Anyone using public records to contact businesses should review Florida and federal solicitation, telemarketing, email and texting rules before outreach. This repository does not submit a sitemap to Google Search Console; the sitemap URL is `/sitemap.xml` on the live site.
