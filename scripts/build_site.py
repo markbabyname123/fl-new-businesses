@@ -124,6 +124,8 @@ def page(title: str, desc: str, body: str, path: str) -> str:
 <title>{e(title)}</title>
 <meta name="description" content="{e(desc)}">
 <link rel="canonical" href="{abs_url(path)}">
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-VWMFZGVVMV"></script>
+<script>window.dataLayer=window.dataLayer||[];function gtag(){{dataLayer.push(arguments);}}gtag('js',new Date());gtag('config','G-VWMFZGVVMV');</script>
 <style>{CSS}</style>
 </head>
 <body>
