@@ -16,7 +16,7 @@ from urllib.parse import urlparse
 
 import requests
 
-SITE = (os.environ.get("SITE_URL") or "https://markbabyname123.github.io/fl-new-businesses").rstrip("/")
+SITE = (os.environ.get("SITE_URL") or "https://floridanewbusinessdirectory.com").rstrip("/")
 KEY_FILE = Path("data/indexnow.key")
 ENDPOINT = "https://api.indexnow.org/indexnow"
 

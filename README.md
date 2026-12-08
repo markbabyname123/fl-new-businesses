@@ -2,7 +2,7 @@
 
 Free, auto-updating static site of recently added Florida LLCs, corporations and nonprofits, built from the Florida Division of Corporations public daily corporate files. Hosted on GitHub Pages at no cost.
 
-Live site (after the first successful workflow run): https://markbabyname123.github.io/fl-new-businesses/
+Live site (after the first successful workflow run): https://floridanewbusinessdirectory.com/
 
 ## What it publishes
 
@@ -28,14 +28,14 @@ Repository variables (Settings > Secrets and variables > Actions > Variables):
 ```
 python -m venv .venv && .venv/bin/pip install -r requirements.txt
 python scripts/fetch_sunbiz.py
-SITE_URL=https://markbabyname123.github.io/fl-new-businesses LEAD_URL=mailto:daniel@drvstaffing.com python scripts/build_site.py
+SITE_URL=https://floridanewbusinessdirectory.com LEAD_URL=mailto:daniel@drvstaffing.com python scripts/build_site.py
 ```
 
 `scripts/make_sample.py` writes clearly labeled SAMPLE rows for layout testing only. Do not publish sample rows as real filings.
 
 ## Archives and sitemap
 
-Every listed date stored in `data/records.jsonl` has an archive page at `archive/YYYY-MM-DD.html`, plus an index at `archive/`. Home and city lists stay on a 120-day window. The sitemap at `https://markbabyname123.github.io/fl-new-businesses/sitemap.xml` includes every archive, city, guide and static page with a `lastmod` date. After each deploy the workflow pings IndexNow (free, no account) so participating engines can be notified of new or updated URLs. This project does not submit the sitemap to Google Search Console.
+Every listed date stored in `data/records.jsonl` has an archive page at `archive/YYYY-MM-DD.html`, plus an index at `archive/`. Home and city lists stay on a 120-day window. The sitemap at `https://floridanewbusinessdirectory.com/sitemap.xml` includes every archive, city, guide and static page with a `lastmod` date. After each deploy the workflow pings IndexNow (free, no account) so participating engines can be notified of new or updated URLs. This project does not submit the sitemap to Google Search Console.
 
 ## Legal notes
 

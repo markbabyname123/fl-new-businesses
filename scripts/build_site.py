@@ -11,7 +11,7 @@ from collections import defaultdict
 from pathlib import Path
 from urllib.parse import urlparse
 
-SITE = (os.environ.get("SITE_URL") or "https://markbabyname123.github.io/fl-new-businesses").rstrip("/")
+SITE = (os.environ.get("SITE_URL") or "https://floridanewbusinessdirectory.com").rstrip("/")
 NAME = "Florida New Business Directory"
 KEEP_DAYS = 120
 LEAD_URL = os.environ.get("LEAD_URL") or "mailto:daniel@drvstaffing.com"
