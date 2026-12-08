@@ -65,3 +65,10 @@ jobs:
         run: python scripts/ping_indexnow.py
         env:
           SITE_URL: ${{ vars.SITE_URL }}
+  keepalive:
+    # Re-enables this schedule so GitHub never switches it off after 60 days without repo activity.
+    runs-on: ubuntu-latest
+    permissions: { actions: write }
+    steps:
+      - run: gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/daily.yml/enable" || true
+        env: { GH_TOKEN: "${{ github.token }}" }
