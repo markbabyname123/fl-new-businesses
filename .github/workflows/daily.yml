@@ -7,6 +7,7 @@ permissions:
   contents: write
   pages: write
   id-token: write
+  actions: write   # keepalive
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -31,6 +32,11 @@ jobs:
           git commit -m "daily data" || true
           git pull --rebase origin main || true
           git push
+      - name: Keepalive (stop GitHub disabling this schedule after 60 idle days)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/daily.yml/enable" || true
       - uses: actions/upload-pages-artifact@v3
         with:
           path: docs
