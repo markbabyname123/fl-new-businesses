@@ -678,7 +678,6 @@ for month in sorted(month_groups.keys(), reverse=True):
     month_blocks.append(f"<h2>{e(label)}</h2><ul class='months'>{items}</ul>")
 
 note("archive/", latest_listed)
-note("archive/index.html", latest_listed)
 if all_recs:
     intro = (
         f"<h1>Daily archives of new Florida businesses</h1>"

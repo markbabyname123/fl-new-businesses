@@ -34,7 +34,6 @@ def urls_from_records() -> list[str]:
     out = [
         f"{SITE}/",
         f"{SITE}/archive/",
-        f"{SITE}/archive/index.html",
         f"{SITE}/sitemap.xml",
         f"{SITE}/about.html",
         f"{SITE}/disclaimer.html",
