@@ -713,6 +713,14 @@ if archive_dates_newest:
     if needle in home_html:
         open(home_path, "w").write(home_html.replace(needle, insert + needle, 1))
 
+# "Related free tools" block on the homepage only
+_rel = os.path.join(os.path.dirname(os.path.abspath(__file__)), "related.html")
+if os.path.exists(_rel):
+    _hp = f"{out}/index.html"
+    _hh = open(_hp).read()
+    if "RELATED-TOOLS:START" not in _hh and "<footer>" in _hh:
+        open(_hp, "w").write(_hh.replace("<footer>", open(_rel, encoding="utf-8").read().strip() + "\n<footer>", 1))
+
 # sitemap and robots
 parts = [
     "<?xml version='1.0' encoding='UTF-8'?>",
