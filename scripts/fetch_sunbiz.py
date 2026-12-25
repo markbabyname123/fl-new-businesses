@@ -162,7 +162,12 @@ def fetch_via_https(dest_dir: str, stamps: Iterable[str]) -> dict[str, str]:
             resp.close()
             continue
         if resp.status_code != 200:
-            print("https status", resp.status_code, filename)
+            detail = ""
+            try:
+                detail = (resp.text or "").replace("\n", " ")[:180]
+            except Exception:
+                detail = ""
+            print("https status", resp.status_code, filename, detail)
             resp.close()
             continue
         ctype = (resp.headers.get("content-type") or "").lower()
@@ -216,8 +221,8 @@ def main() -> int:
         try:
             saved = fetch_via_sftp(tmp, stamps)
         except Exception as exc:
-            errors.append(f"sftp failed: {type(exc).__name__}")
-            print("sftp failed:", type(exc).__name__, file=sys.stderr)
+            errors.append(f"sftp failed: {type(exc).__name__}: {exc}")
+            print("sftp failed:", type(exc).__name__, exc, file=sys.stderr)
 
         missing = [s for s in stamps if s not in saved]
         if missing:
@@ -231,9 +236,22 @@ def main() -> int:
             print("no daily files downloaded")
             if errors:
                 print("transport errors:", "; ".join(errors))
-                return 1
-            # Weekends/holidays can yield no files for a short window.
-            return 0
+            # Weekends, holidays, and a temporarily unavailable Sunbiz feed
+            # can all yield no files. Keep the records already on disk and
+            # let the site rebuild from them. Never replace them with nothing.
+            existing_count = 0
+            if os.path.exists(OUT):
+                with open(OUT) as fh:
+                    existing_count = sum(1 for line in fh if line.strip())
+            if existing_count:
+                print(
+                    "preserving",
+                    existing_count,
+                    "existing records; not publishing empty data",
+                )
+                return 0
+            print("no existing records to preserve")
+            return 1
 
         seen, existing = load_seen(OUT)
         new_rows: list[dict] = []

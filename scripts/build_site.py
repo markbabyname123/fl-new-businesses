@@ -71,6 +71,8 @@ if os.path.exists("data/records.jsonl"):
                 all_recs.append(rec)
 
 all_recs = sorted(all_recs, key=rec_sort_key, reverse=True)
+if not all_recs:
+    raise SystemExit("refusing to build: data/records.jsonl has no records")
 cut = (dt.date.today() - dt.timedelta(days=KEEP_DAYS)).isoformat()
 # Home and city directories stay on a recent window so those pages stay usable.
 recs = [r for r in all_recs if listed_on(r) >= cut]
